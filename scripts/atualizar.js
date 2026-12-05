@@ -93,7 +93,9 @@ async function atualizar(key) {
   }
   if (added.length < (latest - maxLocal)) houveFalha = true; // ficou concurso novo pra trás
   if (!added.length) return;
-  NOVOS.push({ key, nome: NOMES[key] || key, concurso: Math.max.apply(null, added) });
+  const maxConc = Math.max.apply(null, added);
+  const rowsMax = draws.filter(d => d[0] === maxConc); // dupla sena tem 2 linhas por concurso
+  NOVOS.push({ key, nome: NOMES[key] || key, concurso: maxConc, dezenas: rowsMax.map(r => r[2]), mes: (rowsMax[0] && rowsMax[0][3]) || null });
   draws.sort((a, b) => a[0] - b[0]);
   const prem = premiosFrom(lastJson);
   const header = '// Base ' + key + ' — atualização automática. Formato: [concurso, "dd/mm/aaaa", [dezenas]]';

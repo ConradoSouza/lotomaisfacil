@@ -772,6 +772,50 @@ function histPerfCtx(nums, ctx) {
   for (let i = 0; i < D.length; i++) { let h = 0; const d = D[i][2]; for (let x = 0; x < d.length; x++) if (s.has(d[x])) h++; if (h > best) best = h; if (ctx.cfg.premios.includes(h)) wins++; }
   return { best, wins, total: D.length };
 }
+/* ===== Alertas de resultado por jogo jogado (opt-in) ===== */
+function alertasMap() { try { return JSON.parse(localStorage.getItem('lotomais-alertas') || '{}'); } catch (e) { return {}; } }
+function saveAlertasMap(m) { try { localStorage.setItem('lotomais-alertas', JSON.stringify(m)); } catch (e) {} }
+function alertaDe(gid) { return alertasMap()[gid] || null; }
+async function pushEndpoint() { try { const reg = await navigator.serviceWorker.ready; const s = await reg.pushManager.getSubscription(); return s ? s.endpoint : null; } catch (e) { return null; } }
+async function ligarAlerta(gid, g, recorrente) {
+  if (!pushSuportado()) { alert('Para receber o aviso, primeiro ligue as notificações em 👤 Minha conta.'); return; }
+  let ep = await pushEndpoint();
+  if (!ep) { await ativarPush(); ep = await pushEndpoint(); }
+  if (!ep) { alert('Não consegui ligar os avisos neste aparelho. Ative as notificações em 👤 Minha conta e tente de novo.'); return; }
+  const jogos = g.jogos.map(j => j.nums.slice());
+  const nome = g.nome || (g.jogos.length > 1 ? 'Bolão' : 'Jogo salvo');
+  const alvo = recorrente ? null : ((g.ctx.last && g.ctx.last[0] ? g.ctx.last[0] : 0) + 1);
+  try {
+    const { data, error } = await SB.rpc('salvar_alerta', { p_endpoint: ep, p_loteria: g.k, p_jogos: jogos, p_mes: (g.jogos[0].mes || null), p_nome: nome, p_recorrente: recorrente, p_concurso_alvo: alvo });
+    if (error) throw error;
+    const m = alertasMap(); m[gid] = { id: data, recorrente }; saveAlertasMap(m);
+    renderMeus();
+  } catch (e) { alert('Não consegui ligar o aviso agora. Tente novamente mais tarde.'); }
+}
+async function desligarAlerta(gid) {
+  const a = alertaDe(gid); if (!a) return;
+  const ep = await pushEndpoint();
+  try { await SB.rpc('remover_alerta', { p_id: a.id, p_endpoint: ep }); } catch (e) {}
+  const m = alertasMap(); delete m[gid]; saveAlertasMap(m);
+  renderMeus();
+}
+function toggleAlerta(gid, g, btn) {
+  if (!g) return;
+  if (alertaDe(gid)) { desligarAlerta(gid); return; }
+  const card = btn.closest('.game'); if (!card) return;
+  if (card.querySelector('.alertmenu')) { card.querySelector('.alertmenu').remove(); return; }
+  const menu = document.createElement('div'); menu.className = 'alertmenu';
+  menu.style.cssText = 'margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:10px;background:color-mix(in srgb,var(--violet) 6%,transparent);';
+  menu.innerHTML = '<div class="sub" style="margin:0 0 8px;">🔔 Avisar quando sair o resultado — <b>marque só se você vai jogar</b> estas dezenas:</div>';
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+  const b1 = document.createElement('button'); b1.className = 'chip'; b1.type = 'button'; b1.textContent = '🔔 Só o próximo sorteio';
+  const b2 = document.createElement('button'); b2.className = 'chip'; b2.type = 'button'; b2.textContent = '🔁 Sempre (teimosinha)';
+  const bx = document.createElement('button'); bx.className = 'chip'; bx.type = 'button'; bx.textContent = 'cancelar';
+  b1.addEventListener('click', () => { menu.remove(); ligarAlerta(gid, g, false); });
+  b2.addEventListener('click', () => { menu.remove(); ligarAlerta(gid, g, true); });
+  bx.addEventListener('click', () => menu.remove());
+  row.append(b1, b2, bx); menu.appendChild(row); card.appendChild(menu);
+}
 function renderMeus() {
   const filtro = $('meusFiltro') ? $('meusFiltro').value : '';
   const ordem = $('meusOrdem') ? $('meusOrdem').value : 'rec';
@@ -803,6 +847,7 @@ function renderMeus() {
     const alvoTxt = g.jogos[0].alvo ? ` · 🎯 #${g.jogos[0].alvo}` : '';
     const lotLabel = showLot ? `<span class="tagm" style="background:color-mix(in srgb,var(--violet) 14%,transparent);color:var(--violet);border-color:transparent;margin-bottom:8px;display:inline-block;">${g.ctx.cfg.nome}</span>` : '';
     const multi = g.jogos.length > 1;
+    const al = alertaDe(g.gid);
     const fechCapable = g.ctx.cfg.fechamento !== false;
     const jogosHtml = g.jogos.map((j, idx) => {
       const win = g.ctx.cfg.premios.includes(j._hits);
@@ -815,7 +860,7 @@ function renderMeus() {
       return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;${sep}">${fchk}${num}<div class="balls" style="flex:1;min-width:60%;">${j.nums.map(n => ball(n, g.ctx.lastSet.has(n) ? 'sm gold' : 'sm')).join('')}</div><span class="tagm" style="${win ? 'color:var(--green);border-color:transparent;background:color-mix(in srgb,var(--green) 16%,transparent);' : ''}">${j._hits}${win ? ' 🏆' : ''}</span>${mesTag}${delG}</div>`;
     }).join('');
     return `<div class="game">
-      <div class="ghead"><span class="gtitle">${titulo} · ${g.jogos.length} jogo(s) · ${dt}${alvoTxt}</span><span style="display:flex;gap:6px;"><button class="chip" data-rename="${g.gid}" type="button" style="padding:4px 10px;" title="Renomear carrinho">✏️</button><button class="chip" data-wac="${g.gid}" type="button" style="padding:4px 10px;" title="Compartilhar no WhatsApp">📱</button><button class="chip" data-delc="${g.gid}" type="button" style="padding:4px 11px;" title="Excluir carrinho">✕</button></span></div>
+      <div class="ghead"><span class="gtitle">${titulo} · ${g.jogos.length} jogo(s) · ${dt}${alvoTxt}</span><span style="display:flex;gap:6px;"><button class="chip" data-alerta="${g.gid}" type="button" style="padding:4px 10px;${al ? 'background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green);border-color:transparent;' : ''}" title="${al ? ('Aviso de resultado LIGADO · ' + (al.recorrente ? 'sempre' : 'só o próximo sorteio') + ' — clique para desligar') : 'Avisar do resultado (marque só se você for jogar)'}">🔔${al ? '✓' : ''}</button><button class="chip" data-rename="${g.gid}" type="button" style="padding:4px 10px;" title="Renomear carrinho">✏️</button><button class="chip" data-wac="${g.gid}" type="button" style="padding:4px 10px;" title="Compartilhar no WhatsApp">📱</button><button class="chip" data-delc="${g.gid}" type="button" style="padding:4px 11px;" title="Excluir carrinho">✕</button></span></div>
       ${lotLabel}${jogosHtml}
       <div class="gmeta"><span class="tagm" style="${g.winLast ? 'background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green);border-color:transparent;' : ''}">#${g.ctx.last[0]}: melhor <b>${g.bestLast}</b>${g.winLast ? ' 🏆' : ''}</span><span class="tagm">histórico: melhor <b>${g.bestHist}</b> · premiou <b>${g.winsHist}×</b></span></div>
       <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;"><button class="chip" data-apostar="${g.gid}" type="button" title="Apostar um jogo por vez">📲 Modo apostar</button>${fechCapable ? `<button class="chip" data-fech="${g.gid}" type="button" title="Enviar ${multi ? 'os jogos marcados' : 'este jogo'} para montar um fechamento">🎯 Montar fechamento${multi ? ' (marcados)' : ''}</button>` : ''}</div>
@@ -826,6 +871,7 @@ function renderMeus() {
   $('meusList').querySelectorAll('[data-rename]').forEach(b => b.addEventListener('click', () => { const p = b.dataset.rename.split('|'); renameCart(p[0], p[1]); }));
   $('meusList').querySelectorAll('[data-delg]').forEach(b => b.addEventListener('click', () => { const p = b.dataset.delg.split('|'); deleteGame(p[0], p[1]); }));
   const gmap = {}; arr.forEach(g => gmap[g.gid] = g);
+  $('meusList').querySelectorAll('[data-alerta]').forEach(b => b.addEventListener('click', () => toggleAlerta(b.dataset.alerta, gmap[b.dataset.alerta], b)));
   $('meusList').querySelectorAll('[data-fech]').forEach(b => b.addEventListener('click', () => {
     const g = gmap[b.dataset.fech]; if (!g) return;
     const cbs = Array.from($('meusList').querySelectorAll('.fpick')).filter(c => c.dataset.gid === g.gid);
@@ -1378,7 +1424,7 @@ const SB = (window.LOTO_CFG && window.LOTO_CFG.SUPABASE_URL && window.supabase)
   : null;
 let usuario = null, perfil = null, modoCadastro = false;
 const VAPID_PUBLIC = (window.LOTO_CFG && window.LOTO_CFG.VAPID_PUBLIC) || '';
-const APP_VER = 'v55';
+const APP_VER = 'v56';
 const ADMIN_EMAIL = 'kalebsolucoes@gmail.com';
 // Métrica simples e anônima (contador por tipo de evento). Nunca guarda quem foi.
 function registrar(tipo) { try { if (SB) SB.rpc('registrar_evento', { p_tipo: tipo }); } catch (e) {} }

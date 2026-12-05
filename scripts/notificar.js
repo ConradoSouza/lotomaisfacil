@@ -56,6 +56,34 @@ function ler(nome, fb) { try { return JSON.parse(fs.readFileSync(path.join(__dir
     console.log('Sem resultados novos para notificar.');
   }
 
+  // 1b) Alertas por JOGO JOGADO -> só quem ligou o 🔔 naquele bolão (tabela jogos_alerta)
+  const FAIXAS = { lotofacil: [15, 14, 13, 12, 11], megasena: [6, 5, 4], quina: [5, 4, 3, 2], lotomania: [20, 19, 18, 17, 16, 15, 0], duplasena: [6, 5, 4, 3], diadesorte: [7, 6, 5, 4] };
+  if (Array.isArray(novos) && novos.length) {
+    for (const n of novos) {
+      let alertas = [];
+      try {
+        alertas = await rest('jogos_alerta?loteria=eq.' + n.key + '&or=(recorrente.eq.true,concurso_alvo.lte.' + n.concurso + ')&select=id,endpoint,jogos,mes,nome,recorrente');
+      } catch (e) { console.log('Erro lendo jogos_alerta (' + n.key + '): ' + e.message); continue; }
+      if (!alertas.length) continue;
+      const pts = n.key === 'lotofacil' ? 'pontos' : 'acertos';
+      const sorteadas = (n.dezenas || []).map(a => a.map(Number)); // array de arrays (dupla sena = 2)
+      const faixas = FAIXAS[n.key] || [];
+      for (const a of alertas) {
+        let best = 0;
+        try {
+          for (const jogo of (a.jogos || [])) { const set = new Set(jogo.map(Number)); for (const dz of sorteadas) { const h = dz.filter(x => set.has(x)).length; if (h > best) best = h; } }
+        } catch (e) {}
+        const ganhou = faixas.includes(best);
+        const quem = a.nome ? ('"' + a.nome + '": ') : '';
+        const corpo = ganhou ? (quem + 'você fez ' + best + ' ' + pts + ' e ganhou! 🏆') : (quem + 'seu melhor jogo fez ' + best + ' ' + pts + '.');
+        let sub = null;
+        try { const r = await rest('push_subs?endpoint=eq.' + encodeURIComponent(a.endpoint) + '&select=endpoint,p256dh,auth'); sub = r[0]; } catch (e) {}
+        if (sub) await enviar([sub], JSON.stringify({ title: '🎯 ' + n.nome + ' #' + n.concurso, body: corpo, url: APP_URL, tag: 'alerta-' + a.id }), 'Alerta jogo');
+        if (!a.recorrente) { try { await fetch(base + '/rest/v1/jogos_alerta?id=eq.' + a.id, { method: 'DELETE', headers }); } catch (e) {} }
+      }
+    }
+  }
+
   // 2) Falha na atualização -> alerta os admins
   const status = ler('_status.json', { falha: false });
   if (status && status.falha) {
