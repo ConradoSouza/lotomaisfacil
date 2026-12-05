@@ -1,5 +1,5 @@
 /* Loto+Facil — service worker (cache offline) */
-const CACHE = 'lotomais-v54';
+const CACHE = 'lotomais-v55';
 const ASSETS = [
   './',
   './app.html',

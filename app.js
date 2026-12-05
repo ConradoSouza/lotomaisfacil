@@ -401,8 +401,14 @@ function waText(title, games) {
   const linhas = games.map((g, i) => (games.length > 1 ? 'Jogo ' + (i + 1) + ': ' : '') + g.map(pad).join(' '));
   return `🍀 ${title}\n\n${linhas.join('\n')}\n\nGerado no Loto+Facil:\n${APP_URL}`;
 }
+// Compartilhar: usa a folha nativa do aparelho (navigator.share) quando houver
+// (manda pra qualquer app), senão cai pro WhatsApp. Mantém a mesma mensagem.
+function compartilhar(mensagem) {
+  if (navigator.share) { navigator.share({ text: mensagem }).catch(() => {}); return; }
+  window.open('https://wa.me/?text=' + encodeURIComponent(mensagem), '_blank');
+}
 function shareWhatsApp(title, games) {
-  window.open('https://wa.me/?text=' + encodeURIComponent(waText(title, games)), '_blank');
+  compartilhar(waText(title, games));
 }
 function exportBar(title, games, baseName, fechavel) {
   const bar = document.createElement('div'); bar.className = 'chips'; bar.style.marginTop = '12px';
@@ -1355,10 +1361,10 @@ $('aboutModal').addEventListener('click', e => { if (e.target === $('aboutModal'
 $('apostarClose').addEventListener('click', fecharApostar);
 $('apostarModal').addEventListener('click', e => { if (e.target === $('apostarModal')) fecharApostar(); });
 $('installBtn2').addEventListener('click', () => { if (deferredPrompt) doInstall(); else $('iosHint').style.display = ''; });
-$('shareApp').addEventListener('click', () => window.open('https://wa.me/?text=' + encodeURIComponent('🍀 Loto+Facil — análise e gerador de jogos das loterias da Caixa:\n' + APP_URL), '_blank'));
+$('shareApp').addEventListener('click', () => compartilhar('🍀 Loto+Facil — análise e gerador de jogos das loterias da Caixa:\n' + APP_URL));
 // Indicar o app pra um amigo (card do Painel). Se logado, usa o link de indicação (ganha Pro); senão, o link normal.
 function linkIndicacao() { return (typeof usuario !== 'undefined' && usuario) ? ('https://lotomaisfacil.criarsolucoesia.com/app.html?ref=' + usuario.id) : APP_URL; }
-if ($('indicarBtn')) $('indicarBtn').addEventListener('click', () => window.open('https://wa.me/?text=' + encodeURIComponent('🍀 Uso o *Loto+Facil* pra analisar e gerar jogos das loterias da Caixa. Testa aí:\n' + linkIndicacao()), '_blank'));
+if ($('indicarBtn')) $('indicarBtn').addEventListener('click', () => compartilhar('🍀 Uso o *Loto+Facil* pra analisar e gerar jogos das loterias da Caixa. Testa aí:\n' + linkIndicacao()));
 $('copyLink').addEventListener('click', e => { if (navigator.clipboard) navigator.clipboard.writeText(APP_URL).then(() => { e.target.textContent = '✓ Copiado'; setTimeout(() => e.target.textContent = '🔗 Copiar link', 1500); }).catch(() => {}); });
 
 // Tema
@@ -1372,7 +1378,7 @@ const SB = (window.LOTO_CFG && window.LOTO_CFG.SUPABASE_URL && window.supabase)
   : null;
 let usuario = null, perfil = null, modoCadastro = false;
 const VAPID_PUBLIC = (window.LOTO_CFG && window.LOTO_CFG.VAPID_PUBLIC) || '';
-const APP_VER = 'v54';
+const APP_VER = 'v55';
 const ADMIN_EMAIL = 'kalebsolucoes@gmail.com';
 // Métrica simples e anônima (contador por tipo de evento). Nunca guarda quem foi.
 function registrar(tipo) { try { if (SB) SB.rpc('registrar_evento', { p_tipo: tipo }); } catch (e) {} }
@@ -1449,7 +1455,7 @@ function renderContaBody() {
     if ($('btnUpgrade')) $('btnUpgrade').addEventListener('click', assinarPro);
     if ($('btnTrial')) $('btnTrial').addEventListener('click', ativarTrial);
     if ($('refCopy')) $('refCopy').addEventListener('click', () => { const i = $('refLink'); i.select(); if (navigator.clipboard) navigator.clipboard.writeText(i.value).then(() => { $('refCopy').textContent = '✓'; setTimeout(() => $('refCopy').textContent = 'Copiar', 1500); }).catch(() => {}); });
-    if ($('refShare')) $('refShare').addEventListener('click', () => { window.open('https://wa.me/?text=' + encodeURIComponent('🍀 Uso o Loto+Facil pra analisar e gerar jogos das loterias. Testa aí:\n' + $('refLink').value), '_blank'); });
+    if ($('refShare')) $('refShare').addEventListener('click', () => compartilhar('🍀 Uso o Loto+Facil pra analisar e gerar jogos das loterias. Testa aí:\n' + $('refLink').value));
   } else {
     body.innerHTML = `<p class="sub" style="margin:10px 0 14px;">${modoCadastro ? 'Crie sua conta para salvar e sincronizar seus jogos entre aparelhos.' : 'Entre para acessar seus jogos em qualquer aparelho.'}</p>
       ${modoCadastro ? `<label class="field">Nome<input type="text" id="acNome" autocomplete="name"></label>` : ''}
