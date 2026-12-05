@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dia de Sorte: resultado, como funciona e probabilidades — Loto+Facil</title>
+<meta name="description" content="Tudo sobre a Dia de Sorte: como funciona, faixas de premiação (4 a 7 acertos), a probabilidade real do prêmio principal e o próximo concurso. Analise e gere jogos grátis.">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#6d3bef">
+<link rel="canonical" href="https://lotomaisfacil.criarsolucoesia.com/loterias/diadesorte.html">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="../guias/guias.css">
+</head>
+<body>
+<header class="topbar"><div class="in"><a class="brand" href="../index.html">Loto<b>+</b>Facil</a><a class="cta" href="../app.html">Abrir o app →</a></div></header>
+<div class="wrap">
+  <p class="crumb"><a href="../index.html">Início</a> › <a href="index.html">Loterias</a> › Dia de Sorte</p>
+  <h1>Dia de Sorte</h1>
+  <p class="lead">O Dia de Sorte é leve e barato: o volante vai de 01 a 31 (como os dias de um mês) e você ainda escolhe o "Mês da Sorte". Acerta-se de 4 a 7 dezenas para premiar, além do prêmio especial do mês.</p>
+
+  <div class="note" id="proxBox" style="border:1px solid var(--line,#e5e2ee);border-radius:12px;padding:14px;margin:16px 0;background:rgba(109,59,239,.06);">
+    <b>Próximo concurso</b><div id="proxInfo" style="margin-top:4px;color:#555;">Carregando…</div>
+    <a class="cta" href="../app.html" style="display:inline-block;margin-top:10px;">Ver resultados e gerar jogos →</a>
+  </div>
+
+  <h2>Como funciona</h2>
+  <ul>
+    <li>O volante tem <b>31 números</b> (de 01 a 31).</li>
+    <li>Você marca de <b>7 a 15 dezenas</b>.</li>
+    <li>São sorteadas <b>7 dezenas</b> por concurso + o <b>Mês da Sorte</b>.</li>
+    <li>Há vários sorteios por semana — confira o calendário oficial no site da Caixa.</li>
+  </ul>
+  <p>Com apenas 31 números, é uma das loterias com melhor chance de acertar tudo. Além das 7 dezenas, o Mês da Sorte entra como um elemento extra premiado. Dá para estudar a frequência das dezenas e dos meses mais sorteados — sempre lembrando que o sorteio é aleatório.</p>
+
+  <h2>Faixas de premiação</h2>
+  <p>A Dia de Sorte premia estas faixas de acertos:</p>
+  <table><thead><tr><th>Faixa</th><th>O que é</th></tr></thead><tbody><tr><td><b>7</b> acertos</td><td>prêmio principal</td></tr><tr><td><b>6</b> acertos</td><td>faixa intermediária</td></tr><tr><td><b>5</b> acertos</td><td>faixa intermediária</td></tr><tr><td><b>4</b> acertos</td><td>faixa mais acessível</td></tr></tbody></table>
+
+  <h2>Qual a chance de ganhar?</h2>
+  <p>Na aposta mínima (7 dezenas), a chance de acertar o prêmio principal é de aproximadamente <b>1 em 2.629.575</b> (sem contar o Mês da Sorte, que multiplica por 12). É um número calculado por combinatória — e vale para qualquer combinação, inclusive as "da sorte".</p>
+  <p><b>Importante:</b> nenhuma estatística, dezena "quente" ou estratégia muda essa probabilidade. O sorteio é aleatório. O Loto+Facil é uma ferramenta de <b>estudo e organização</b> dos seus jogos — não promete e não prevê resultado. Jogue por diversão e com responsabilidade.</p>
+
+  <h2>Analise e gere jogos da Dia de Sorte</h2>
+  <p>No app você vê estatísticas (dezenas mais quentes, atrasadas, soma, pares), gera jogos por estratégia, monta fechamentos/bolões e confere seus resultados — tudo de graça e offline.</p>
+  <p><a class="cta" href="../app.html">🍀 Abrir o Loto+Facil</a></p>
+  <p>Veja também os <a href="../guias/">guias de loteria</a> com estratégias e mitos.</p>
+
+  <h2>Outras loterias</h2>
+  <p><a href="lotofacil.html">Lotofácil</a> · <a href="megasena.html">Mega-Sena</a> · <a href="quina.html">Quina</a> · <a href="lotomania.html">Lotomania</a> · <a href="duplasena.html">Dupla Sena</a></p>
+
+  <p class="meta" style="margin-top:26px;">Loto+Facil · ferramenta estatística e educativa · não afiliada à Caixa · +18, jogue com responsabilidade.</p>
+</div>
+<script>
+(function(){
+  var NOMES={lotofacil:'Lotofácil',megasena:'Mega-Sena',quina:'Quina',lotomania:'Lotomania',duplasena:'Dupla Sena',diadesorte:'Dia de Sorte'};
+  fetch('/api/proximos').then(function(r){return r.json();}).then(function(d){
+    var p=(d&&(d['diadesorte']||(d.proximos&&d.proximos['diadesorte'])))||null;
+    var el=document.getElementById('proxInfo'); if(!el)return;
+    if(!p){el.textContent='Veja o próximo concurso no app.';return;}
+    var txt=[];
+    if(p.numeroConcursoProximo||p.concurso) txt.push('Concurso '+(p.numeroConcursoProximo||p.concurso));
+    if(p.dataProximoConcurso||p.data) txt.push('em '+(p.dataProximoConcurso||p.data));
+    if(p.valorEstimadoProximoConcurso){try{txt.push('prêmio estimado '+Number(p.valorEstimadoProximoConcurso).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}));}catch(e){}}
+    el.textContent=txt.length?txt.join(' · '):'Veja o próximo concurso no app.';
+  }).catch(function(){var el=document.getElementById('proxInfo');if(el)el.textContent='Veja o próximo concurso no app.';});
+})();
+</script>
+</body>
+</html>

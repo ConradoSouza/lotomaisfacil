@@ -1379,7 +1379,7 @@ function showTip(el) {
 document.querySelectorAll('[data-tip]').forEach(el => el.addEventListener('click', e => { e.stopPropagation(); if (curTrig === el) closeTip(); else showTip(el); }));
 document.addEventListener('click', closeTip);
 window.addEventListener('scroll', closeTip, true);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeHelp(); closeTip(); closeAbout(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeHelp(); closeTip(); closeAbout(); fecharOnboard(); } });
 
 // Instalar app (PWA)
 let deferredPrompt = null;
@@ -1404,6 +1404,12 @@ function closeAbout() { $('aboutModal').style.display = 'none'; document.body.st
 $('aboutBtn').addEventListener('click', openAbout);
 $('aboutClose').addEventListener('click', closeAbout);
 $('aboutModal').addEventListener('click', e => { if (e.target === $('aboutModal')) closeAbout(); });
+// Onboarding (boas-vindas no 1º acesso)
+function fecharOnboard() { const m = $('onboardModal'); if (m) m.style.display = 'none'; document.body.style.overflow = ''; try { localStorage.setItem('lotomais-onboarded', '1'); } catch (e) {} }
+function maybeOnboard() { try { if (localStorage.getItem('lotomais-onboarded')) return; } catch (e) { return; } const m = $('onboardModal'); if (!m) return; m.style.display = 'flex'; document.body.style.overflow = 'hidden'; }
+if ($('onbClose')) $('onbClose').addEventListener('click', fecharOnboard);
+if ($('onbStart')) $('onbStart').addEventListener('click', fecharOnboard);
+if ($('onboardModal')) $('onboardModal').addEventListener('click', e => { if (e.target === $('onboardModal')) fecharOnboard(); });
 $('apostarClose').addEventListener('click', fecharApostar);
 $('apostarModal').addEventListener('click', e => { if (e.target === $('apostarModal')) fecharApostar(); });
 $('installBtn2').addEventListener('click', () => { if (deferredPrompt) doInstall(); else $('iosHint').style.display = ''; });
@@ -1424,10 +1430,11 @@ const SB = (window.LOTO_CFG && window.LOTO_CFG.SUPABASE_URL && window.supabase)
   : null;
 let usuario = null, perfil = null, modoCadastro = false;
 const VAPID_PUBLIC = (window.LOTO_CFG && window.LOTO_CFG.VAPID_PUBLIC) || '';
-const APP_VER = 'v56';
+const APP_VER = 'v57';
 const ADMIN_EMAIL = 'kalebsolucoes@gmail.com';
 // Métrica simples e anônima (contador por tipo de evento). Nunca guarda quem foi.
 function registrar(tipo) { try { if (SB) SB.rpc('registrar_evento', { p_tipo: tipo }); } catch (e) {} }
+function registrarUmaVez(tipo) { try { const k = 'lotomais-ses-' + tipo; if (!sessionStorage.getItem(k)) { registrar(tipo); sessionStorage.setItem(k, '1'); } } catch (e) { registrar(tipo); } }
 
 // Anúncios (AdSense) — só para usuário grátis; some para o Pro. Sem IDs no config, nada aparece.
 const ADSENSE_CLIENT = (window.LOTO_CFG && window.LOTO_CFG.ADSENSE_CLIENT) || '';
@@ -1481,11 +1488,12 @@ function renderContaBody() {
     const trialDisponivel = !!(perfil && !perfil.trial_ate);
     const diasTrial = emTrial ? Math.max(1, Math.ceil((new Date(perfil.trial_ate) - Date.now()) / 86400000)) : 0;
     const benef = `No <b>Pro</b> você libera: fechamentos, gerar muitos jogos de uma vez, sincronizar na nuvem e <b>navegar sem anúncios</b>.`;
+    const planosBtns = `<button class="btn" id="btnUpgrade" style="margin-top:12px;">⭐ Assinar Pro — R$ 9,90 / 30 dias</button><button class="btn sec" id="btnUpgradeAno" style="margin-top:10px;">📅 Plano anual — R$ 89,90 / ano <span style="opacity:.75;font-weight:600;">(≈ R$ 7,49/mês)</span></button>`;
     let meio;
-    if (pro && emTrial) meio = `<div class="note" style="margin-top:6px;border-color:var(--gold);">🎁 <b>Teste Pro ativo</b> — termina em ${diasTrial} dia(s). Para continuar depois, assine o Pro.</div><button class="btn" id="btnUpgrade" style="margin-top:12px;">⭐ Assinar Pro</button>`;
+    if (pro && emTrial) meio = `<div class="note" style="margin-top:6px;border-color:var(--gold);">🎁 <b>Teste Pro ativo</b> — termina em ${diasTrial} dia(s). Para continuar depois, assine o Pro.</div>${planosBtns}`;
     else if (pro) meio = '';
-    else if (trialDisponivel) meio = `<div class="note" style="margin-top:6px;">${benef}</div><button class="btn" id="btnTrial" style="margin-top:12px;">🎁 Ativar 7 dias grátis</button><button class="btn sec" id="btnUpgrade" style="margin-top:10px;">⭐ Assinar Pro (R$ 9,90/30 dias)</button>`;
-    else meio = `<div class="note" style="margin-top:6px;">${benef}</div><button class="btn" id="btnUpgrade" style="margin-top:12px;">⭐ Assinar Pro</button>`;
+    else if (trialDisponivel) meio = `<div class="note" style="margin-top:6px;">${benef}</div><button class="btn" id="btnTrial" style="margin-top:12px;">🎁 Ativar 7 dias grátis</button>${planosBtns}`;
+    else meio = `<div class="note" style="margin-top:6px;">${benef}</div>${planosBtns}`;
     body.innerHTML = `<div style="text-align:center;padding:12px 0;">
         <div style="width:60px;height:60px;border-radius:50%;background:var(--violet);color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;margin:0 auto 10px;">${ini}</div>
         <div style="font-weight:800;font-size:17px;">${nome}</div>
@@ -1498,7 +1506,8 @@ function renderContaBody() {
       <button class="btn sec" id="btnSair" style="margin-top:${usuario.email === ADMIN_EMAIL ? '10' : '14'}px;">Sair</button>`;
     $('btnSair').addEventListener('click', sair);
     if ($('btnMetricas')) $('btnMetricas').addEventListener('click', verMetricas);
-    if ($('btnUpgrade')) $('btnUpgrade').addEventListener('click', assinarPro);
+    if ($('btnUpgrade')) { $('btnUpgrade').addEventListener('click', () => assinarPro('mensal')); if (!pro) registrarUmaVez('viu_pro'); }
+    if ($('btnUpgradeAno')) $('btnUpgradeAno').addEventListener('click', () => assinarPro('anual'));
     if ($('btnTrial')) $('btnTrial').addEventListener('click', ativarTrial);
     if ($('refCopy')) $('refCopy').addEventListener('click', () => { const i = $('refLink'); i.select(); if (navigator.clipboard) navigator.clipboard.writeText(i.value).then(() => { $('refCopy').textContent = '✓'; setTimeout(() => $('refCopy').textContent = 'Copiar', 1500); }).catch(() => {}); });
     if ($('refShare')) $('refShare').addEventListener('click', () => compartilhar('🍀 Uso o Loto+Facil pra analisar e gerar jogos das loterias. Testa aí:\n' + $('refLink').value));
@@ -1509,6 +1518,8 @@ function renderContaBody() {
       <label class="field">Senha<input type="password" id="acSenha" autocomplete="${modoCadastro ? 'new-password' : 'current-password'}"></label>
       <div id="acErro" class="note" style="border-color:var(--red);color:var(--red);display:none;margin-bottom:10px;"></div>
       <button class="btn" id="acSubmit">${modoCadastro ? 'Cadastrar' : 'Entrar'}</button>
+      <div style="display:flex;align-items:center;gap:10px;margin:14px 0 2px;color:var(--muted);font-size:12px;"><span style="flex:1;height:1px;background:var(--line);"></span>ou<span style="flex:1;height:1px;background:var(--line);"></span></div>
+      <button class="btn sec" id="acGoogle" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;"><span style="font-weight:800;color:#4285F4;">G</span> Continuar com Google</button>
       <p class="sub" style="text-align:center;margin-top:14px;">${modoCadastro ? 'Já tem conta?' : 'Não tem conta?'} <button id="acToggle" type="button" style="background:none;border:none;color:var(--violet);font-weight:700;cursor:pointer;font-family:inherit;">${modoCadastro ? 'Entrar' : 'Criar conta'}</button></p>
       <div style="border-top:1px solid var(--line);margin:16px 0 0;padding-top:16px;text-align:center;">
         <button class="btn sec" id="acInstalar" style="width:100%;">📲 Instalar o app no celular</button>
@@ -1517,6 +1528,7 @@ function renderContaBody() {
     $('acToggle').addEventListener('click', () => { modoCadastro = !modoCadastro; renderContaBody(); });
     $('acSubmit').addEventListener('click', submitAuth);
     $('acSenha').addEventListener('keydown', e => { if (e.key === 'Enter') submitAuth(); });
+    if ($('acGoogle')) $('acGoogle').addEventListener('click', entrarComGoogle);
     $('acInstalar').addEventListener('click', () => { if (deferredPrompt) doInstall(); else $('acIosHint').style.display = ''; });
   }
   if (pushSuportado()) { body.insertAdjacentHTML('beforeend', pushSectionHTML()); wirePush(); }
@@ -1526,14 +1538,30 @@ async function verMetricas() {
   body.innerHTML = `<div class="note">Carregando métricas…</div>`;
   let dados = [];
   try { const { data, error } = await SB.rpc('ler_metricas'); if (!error && data) dados = data; } catch (e) {}
-  const rotulos = { landing_view: 'Visitas na landing', app_open: 'Aberturas do app', signup: 'Cadastros', trial: 'Testes Pro ativados', pro: 'Pagamentos Pro', push_on: 'Avisos ativados' };
+  const rotulos = { landing_view: 'Visitas na landing', app_open: 'Aberturas do app', signup: 'Cadastros', viu_pro: 'Viram a oferta Pro', clicou_assinar: 'Clicaram em Assinar', trial: 'Testes Pro ativados', pro: 'Pagamentos Pro', push_on: 'Avisos ativados' };
   const td = 'style="padding:7px 8px;border-bottom:1px solid var(--line);"', tdc = 'style="padding:7px 8px;border-bottom:1px solid var(--line);text-align:center;"';
   const rows = dados.length ? dados.map(d => `<tr><td ${td}>${rotulos[d.tipo] || d.tipo}</td><td ${tdc}><b>${d.total}</b></td><td ${tdc}>${d.hoje}</td></tr>`).join('')
     : `<tr><td colspan="3" ${td} style="color:var(--muted);">Ainda sem dados (confira se rodou o supabase-metricas.sql e o supabase-admin.sql).</td></tr>`;
+  // Funil de conversão (free -> Pro)
+  const tot = {}; dados.forEach(d => tot[d.tipo] = d.total || 0);
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0) + '%';
+  const funilEtapas = [
+    ['app_open', 'Abriram o app'], ['viu_pro', 'Viram a oferta Pro'],
+    ['clicou_assinar', 'Clicaram em Assinar'], ['pro', 'Pagaram Pro']
+  ];
+  const base = tot.app_open || 0;
+  const funilRows = funilEtapas.map((e, i) => {
+    const v = tot[e[0]] || 0; const ant = i > 0 ? (tot[funilEtapas[i - 1][0]] || 0) : 0;
+    const w = base ? Math.max(3, Math.round((v / base) * 100)) : 0;
+    const passo = i > 0 ? ` <span style="color:var(--muted);">(${pct(v, ant)} da etapa anterior)</span>` : '';
+    return `<div style="margin:6px 0;"><div style="font-size:12px;margin-bottom:2px;">${e[1]}: <b>${v}</b>${passo}</div><div style="height:10px;border-radius:6px;background:var(--line);overflow:hidden;"><div style="height:100%;width:${w}%;background:var(--violet);"></div></div></div>`;
+  }).join('');
+  const funilHtml = dados.length ? `<h3 style="margin:18px 0 6px;">🔻 Funil free → Pro</h3>${funilRows}<p class="sub" style="margin:6px 0 0;">Conversão geral: <b>${pct(tot.pro || 0, base)}</b> dos que abrem o app.</p>` : '';
   body.innerHTML = `<h2 style="margin:4px 0 2px;">📊 Métricas</h2><p class="sub" style="margin:0 0 12px;">Últimos 30 dias · sem dados pessoais.</p>
     <table style="width:100%;border-collapse:collapse;font-size:14px;">
       <thead><tr><th style="text-align:left;padding:6px 8px;color:var(--muted);">Evento</th><th style="padding:6px 8px;color:var(--muted);">30 dias</th><th style="padding:6px 8px;color:var(--muted);">Hoje</th></tr></thead>
       <tbody>${rows}</tbody></table>
+    ${funilHtml}
     <button class="btn sec" id="metBack" style="margin-top:16px;">← Voltar</button>`;
   $('metBack').addEventListener('click', renderContaBody);
 }
@@ -1555,6 +1583,13 @@ async function submitAuth() {
     closeConta();
   } catch (e) { erro.textContent = traduzErro(e.message); erro.style.color = 'var(--red)'; erro.style.borderColor = 'var(--red)'; erro.style.display = ''; btn.disabled = false; btn.textContent = txt; }
 }
+async function entrarComGoogle() {
+  if (!SB) return;
+  try {
+    const { error } = await SB.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/app.html' } });
+    if (error) throw error;
+  } catch (e) { alert('Não consegui abrir o login com Google agora. Tente entrar com email/senha.'); }
+}
 async function ativarTrial() {
   if (!SB || !usuario || !perfil) { openConta(); return; }
   if (perfil.trial_ate) return; // já usou o teste
@@ -1573,17 +1608,19 @@ async function ativarTrial() {
   }
 }
 async function sair() { if (SB) await SB.auth.signOut(); closeConta(); }
-async function assinarPro() {
+async function assinarPro(plano) {
   if (!SB || !usuario) { openConta(); return; }
-  const btn = $('btnUpgrade'); if (btn) { btn.disabled = true; btn.textContent = 'Gerando pagamento…'; }
+  registrar('clicou_assinar');
+  const btn = $(plano === 'anual' ? 'btnUpgradeAno' : 'btnUpgrade'); let txt0;
+  if (btn) { txt0 = btn.innerHTML; btn.disabled = true; btn.textContent = 'Gerando pagamento…'; }
   try {
-    const { data, error } = await SB.functions.invoke('criar-pagamento');
+    const { data, error } = await SB.functions.invoke('criar-pagamento', { body: { plano: plano || 'mensal' } });
     const link = data && (data.init_point || data.sandbox);
     if (error || !link) throw (error || new Error('sem link'));
     window.location.href = link;
   } catch (e) {
     alert('Não consegui iniciar o pagamento agora. Tente de novo em instantes.');
-    if (btn) { btn.disabled = false; btn.textContent = '⭐ Assinar Pro'; }
+    if (btn) { btn.disabled = false; btn.innerHTML = txt0; }
   }
 }
 async function checarRetornoPagamento() {
@@ -1861,6 +1898,7 @@ async function carregarQuaisHoje() {
   initAuth();
   setTimeout(sincronizarPush, 3000); // regrava a inscrição de push no banco, se houver
   try { const k = 'lotomais-ev-' + new Date().toISOString().slice(0, 10); if (!localStorage.getItem(k)) { setTimeout(() => registrar('app_open'), 1500); localStorage.setItem(k, '1'); } } catch (e) {}
+  setTimeout(maybeOnboard, 800); // boas-vindas no 1º acesso
 })();
 
 if ('serviceWorker' in navigator) {

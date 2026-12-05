@@ -3,7 +3,11 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const APP_URL = 'https://lotomaisfacil.criarsolucoesia.com/';
-const PRECO = 9.90;
+// Planos (pagamento único; o anual sai mais barato por mês). Ajuste os preços à vontade.
+const PLANOS: Record<string, { dias: number; preco: number; titulo: string }> = {
+  mensal: { dias: 30, preco: 9.90, titulo: 'Loto+Facil Pro — 30 dias' },
+  anual: { dias: 365, preco: 89.90, titulo: 'Loto+Facil Pro — 1 ano' },
+};
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -25,10 +29,14 @@ Deno.serve(async (req) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return json({ error: 'não autenticado' }, 401);
 
+    let plano = 'mensal';
+    try { const body = await req.json(); if (body && body.plano && PLANOS[body.plano]) plano = body.plano; } catch (_e) { /* sem corpo = mensal */ }
+    const cfg = PLANOS[plano];
+
     const preferencia = {
-      items: [{ title: 'Loto+Facil Pro — 30 dias', quantity: 1, currency_id: 'BRL', unit_price: PRECO }],
+      items: [{ title: cfg.titulo, quantity: 1, currency_id: 'BRL', unit_price: cfg.preco }],
       external_reference: user.id,
-      metadata: { user_id: user.id },
+      metadata: { user_id: user.id, dias: cfg.dias },
       back_urls: {
         success: APP_URL + '?pro=ok',
         failure: APP_URL + '?pro=falhou',

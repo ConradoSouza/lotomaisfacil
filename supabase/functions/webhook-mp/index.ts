@@ -3,7 +3,6 @@
 // IMPORTANTE: criar esta função com "Verify JWT" DESLIGADO (o MP chama sem token).
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const DIAS = 30;
 
 Deno.serve(async (req) => {
   try {
@@ -43,7 +42,8 @@ Deno.serve(async (req) => {
     const { data: perfil } = await admin.from('perfis').select('pro_ate').eq('id', userId).single();
     const agora = new Date();
     const base = perfil?.pro_ate && new Date(perfil.pro_ate) > agora ? new Date(perfil.pro_ate) : agora;
-    const novo = new Date(base.getTime() + DIAS * 24 * 60 * 60 * 1000);
+    const dias = Number(pay.metadata?.dias) || 30; // 30 (mensal) ou 365 (anual), vindo da preferência
+    const novo = new Date(base.getTime() + dias * 24 * 60 * 60 * 1000);
 
     await admin.from('perfis').update({ plano: 'pro', pro_ate: novo.toISOString() }).eq('id', userId);
     await admin.from('pagamentos').insert({ mp_id: String(paymentId), user_id: userId, valor: pay.transaction_amount, status: pay.status });
