@@ -35,7 +35,9 @@ Deno.serve(async (req) => {
 
     const preferencia = {
       items: [{ title: cfg.titulo, quantity: 1, currency_id: 'BRL', unit_price: cfg.preco }],
-      external_reference: user.id,
+      // dias vai junto no external_reference porque o metadata da preferência
+      // nem sempre volta no pagamento; o external_reference volta sempre.
+      external_reference: `${user.id}|${cfg.dias}`,
       metadata: { user_id: user.id, dias: cfg.dias },
       back_urls: {
         success: APP_URL + '?pro=ok',

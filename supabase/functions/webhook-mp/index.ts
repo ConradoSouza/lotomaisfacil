@@ -26,7 +26,10 @@ Deno.serve(async (req) => {
     const pay = await mpResp.json();
     if (pay.status !== 'approved') return new Response('não aprovado', { status: 200 });
 
-    const userId = pay.external_reference || (pay.metadata && pay.metadata.user_id);
+    // external_reference = "<user_id>|<dias>" (dias é a reserva confiável do metadata)
+    const ref = String(pay.external_reference || '');
+    const [refUser, refDias] = ref.split('|');
+    const userId = refUser || (pay.metadata && pay.metadata.user_id);
     if (!userId) return new Response('sem usuário', { status: 200 });
 
     const admin = createClient(
@@ -42,7 +45,7 @@ Deno.serve(async (req) => {
     const { data: perfil } = await admin.from('perfis').select('pro_ate').eq('id', userId).single();
     const agora = new Date();
     const base = perfil?.pro_ate && new Date(perfil.pro_ate) > agora ? new Date(perfil.pro_ate) : agora;
-    const dias = Number(pay.metadata?.dias) || 30; // 30 (mensal) ou 365 (anual), vindo da preferência
+    const dias = Number(refDias) || Number(pay.metadata?.dias) || 30; // 30 (mensal) ou 365 (anual)
     const novo = new Date(base.getTime() + dias * 24 * 60 * 60 * 1000);
 
     await admin.from('perfis').update({ plano: 'pro', pro_ate: novo.toISOString() }).eq('id', userId);
