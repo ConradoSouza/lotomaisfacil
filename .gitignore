@@ -2,3 +2,12 @@ node_modules/
 scripts/_novos.json
 scripts/_status.json
 package-lock.json
+
+# Segredos — nunca versionar
+*secret*.json
+*Secret*.json
+*client_secret*.json
+Cliente OAuth*.json
+*.pem
+.env
+.env.*
