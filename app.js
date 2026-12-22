@@ -24,6 +24,102 @@ function ganhou(hits) { return L.premios.includes(hits); } // faixa premiada? (L
 
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, '0');
+
+/* ===== Caixas de diálogo no visual do app (nunca usar alert/confirm/prompt nativos) =====
+   avisar(msg[,titulo]) → Promise  | confirmar(msg,{okLabel,cancelLabel,perigo,titulo}) → Promise<bool>
+   perguntar(msg,valor[,{titulo}]) → Promise<string|null>  | caixaProcesso(msg,titulo) → {msg,sucesso,fechar} */
+(function injetarEstiloDialogo() {
+  if (document.getElementById('dlgEstilo')) return;
+  const s = document.createElement('style'); s.id = 'dlgEstilo';
+  s.textContent =
+    '.dlg-ov{position:fixed;inset:0;z-index:1000;background:rgba(10,6,25,.55);display:flex;align-items:center;justify-content:center;padding:18px;animation:dlgFade .15s ease;}' +
+    '@keyframes dlgFade{from{opacity:0}to{opacity:1}}' +
+    '.dlg-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;width:100%;max-width:380px;box-shadow:0 18px 50px rgba(10,6,25,.4);padding:22px 20px 18px;animation:dlgUp .18s ease;}' +
+    '@keyframes dlgUp{from{transform:translateY(12px);opacity:.5}to{transform:translateY(0);opacity:1}}' +
+    '.dlg-card h3{margin:0 0 8px;font-size:17px;}' +
+    '.dlg-card p{margin:0;font-size:14px;color:var(--muted);line-height:1.5;white-space:pre-wrap;}' +
+    '.dlg-card input{width:100%;margin-top:14px;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink);font-size:15px;font-family:inherit;box-sizing:border-box;}' +
+    '.dlg-card input:focus{outline:none;border-color:var(--violet);}' +
+    '.dlg-acts{display:flex;gap:10px;margin-top:18px;}' +
+    '.dlg-acts .btn{flex:1;}' +
+    '.dlg-acts .btn.danger{background:#e03b53;box-shadow:0 3px 10px rgba(224,59,83,.3);}' +
+    '.dlg-spin{width:34px;height:34px;margin:4px auto 2px;border:3px solid var(--surface-3);border-top-color:var(--violet);border-radius:50%;animation:dlgSpin .8s linear infinite;}' +
+    '@keyframes dlgSpin{to{transform:rotate(360deg)}}';
+  (document.head || document.documentElement).appendChild(s);
+})();
+function _dlgBase(render) {
+  return new Promise(resolve => {
+    const ov = document.createElement('div'); ov.className = 'dlg-ov';
+    const card = document.createElement('div'); card.className = 'dlg-card'; ov.appendChild(card);
+    let done = false;
+    const ctx = { escVal: false, enterOk: null, card };
+    const fechar = v => { if (done) return; done = true; document.removeEventListener('keydown', onKey); ov.remove(); resolve(v); };
+    ctx.fechar = fechar;
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); fechar(ctx.escVal); }
+      else if (e.key === 'Enter' && ctx.enterOk) { e.preventDefault(); ctx.enterOk(); }
+    }
+    render(ctx);
+    ov.addEventListener('mousedown', e => { if (e.target === ov) fechar(ctx.escVal); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(ov);
+    if (ctx.focar) setTimeout(ctx.focar, 30);
+  });
+}
+function avisar(msg, titulo) {
+  return _dlgBase(ctx => {
+    ctx.card.innerHTML = (titulo ? '<h3></h3>' : '') + '<p></p><div class="dlg-acts"><button class="btn" data-ok>OK</button></div>';
+    if (titulo) ctx.card.querySelector('h3').textContent = titulo;
+    ctx.card.querySelector('p').textContent = msg;
+    const ok = () => ctx.fechar(true); ctx.card.querySelector('[data-ok]').addEventListener('click', ok);
+    ctx.enterOk = ok; ctx.escVal = true; ctx.focar = () => ctx.card.querySelector('[data-ok]').focus();
+  });
+}
+function confirmar(msg, opts) {
+  opts = opts || {};
+  return _dlgBase(ctx => {
+    ctx.card.innerHTML = (opts.titulo ? '<h3></h3>' : '') + '<p></p><div class="dlg-acts"><button class="btn sec" data-no></button><button class="btn" data-yes></button></div>';
+    if (opts.titulo) ctx.card.querySelector('h3').textContent = opts.titulo;
+    ctx.card.querySelector('p').textContent = msg;
+    const yesBtn = ctx.card.querySelector('[data-yes]'), noBtn = ctx.card.querySelector('[data-no]');
+    yesBtn.textContent = opts.okLabel || 'Confirmar'; noBtn.textContent = opts.cancelLabel || 'Cancelar';
+    if (opts.perigo) yesBtn.classList.add('danger');
+    const yes = () => ctx.fechar(true); yesBtn.addEventListener('click', yes);
+    noBtn.addEventListener('click', () => ctx.fechar(false));
+    ctx.enterOk = yes; ctx.escVal = false; ctx.focar = () => yesBtn.focus();
+  });
+}
+function perguntar(msg, valor, opts) {
+  opts = opts || {};
+  return _dlgBase(ctx => {
+    ctx.card.innerHTML = (opts.titulo ? '<h3></h3>' : '') + '<p></p><input type="text"><div class="dlg-acts"><button class="btn sec" data-no>Cancelar</button><button class="btn" data-yes>OK</button></div>';
+    if (opts.titulo) ctx.card.querySelector('h3').textContent = opts.titulo;
+    ctx.card.querySelector('p').textContent = msg;
+    const inp = ctx.card.querySelector('input'); inp.value = valor != null ? valor : '';
+    const yes = () => ctx.fechar(inp.value); ctx.card.querySelector('[data-yes]').addEventListener('click', yes);
+    ctx.card.querySelector('[data-no]').addEventListener('click', () => ctx.fechar(null));
+    ctx.enterOk = yes; ctx.escVal = null; ctx.focar = () => { inp.focus(); inp.select(); };
+  });
+}
+function caixaProcesso(msg, titulo) {
+  const ov = document.createElement('div'); ov.className = 'dlg-ov';
+  const card = document.createElement('div'); card.className = 'dlg-card';
+  card.innerHTML = (titulo ? '<h3 style="text-align:center;"></h3>' : '') + '<div class="dlg-spin"></div><p style="text-align:center;margin-top:12px;"></p><div class="dlg-acts" style="display:none;"><button class="btn" data-ok>OK</button></div>';
+  if (titulo) card.querySelector('h3').textContent = titulo;
+  card.querySelector('p').textContent = msg;
+  ov.appendChild(card); document.body.appendChild(ov);
+  return {
+    msg(t) { card.querySelector('p').textContent = t; },
+    sucesso(t, tit) {
+      const sp = card.querySelector('.dlg-spin'); if (sp) sp.remove();
+      if (tit) { let h = card.querySelector('h3'); if (!h) { h = document.createElement('h3'); h.style.textAlign = 'center'; card.prepend(h); } h.textContent = tit; }
+      card.querySelector('p').textContent = t;
+      const acts = card.querySelector('.dlg-acts'); acts.style.display = 'flex';
+      return new Promise(res => card.querySelector('[data-ok]').addEventListener('click', () => { ov.remove(); res(); }));
+    },
+    fechar() { ov.remove(); },
+  };
+}
 function ball(n, cls = '') { return `<div class="ball ${cls}">${pad(n)}</div>`; }
 function bar(label, val, max, cls = '', suffix = '') {
   const p = max ? (val / max * 100) : 0;
@@ -361,7 +457,7 @@ function downloadCSV(name, csv) {
 }
 function printGames(title, games) {
   const w = window.open('', '_blank');
-  if (!w) { alert('Permita pop-ups para gerar o PDF.'); return; }
+  if (!w) { avisar('Permita pop-ups para gerar o PDF.'); return; }
   const rows = games.map((g, i) => `<tr><td>${i + 1}</td><td>${g.map(pad).join(' &nbsp; ')}</td></tr>`).join('');
   w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${title}</title><style>
     body{font-family:Arial,sans-serif;padding:26px;color:#161022;}h1{font-size:19px;margin:0 0 2px;color:${L.cor};}
@@ -752,9 +848,9 @@ function shareCart(k, cartKey) {
   shareWhatsApp(nome + ' — ' + LOTERIAS[k].nome, grp.map(j => j.nums));
 }
 function deleteGame(k, id) { saveMeusFor(k, loadMeusFor(k).filter(j => j.id !== id)); if (k === KEY) meusJogos = loadMeus(); renderMeus(); removerJogosNuvem([id]); }
-function renameCart(k, cartKey) {
+async function renameCart(k, cartKey) {
   const arr = loadMeusFor(k), cur = arr.find(j => (j.cart || j.id) === cartKey);
-  const novo = prompt('Nome do carrinho:', (cur && cur.nome) || '');
+  const novo = await perguntar('Nome do carrinho:', (cur && cur.nome) || '', { titulo: 'Renomear carrinho' });
   if (novo === null) return;
   const ids = [];
   arr.forEach(j => { if ((j.cart || j.id) === cartKey) { j.nome = novo.trim(); ids.push(j.id); } });
@@ -778,10 +874,10 @@ function saveAlertasMap(m) { try { localStorage.setItem('lotomais-alertas', JSON
 function alertaDe(gid) { return alertasMap()[gid] || null; }
 async function pushEndpoint() { try { const reg = await navigator.serviceWorker.ready; const s = await reg.pushManager.getSubscription(); return s ? s.endpoint : null; } catch (e) { return null; } }
 async function ligarAlerta(gid, g, recorrente) {
-  if (!pushSuportado()) { alert('Para receber o aviso, primeiro ligue as notificações em 👤 Minha conta.'); return; }
+  if (!pushSuportado()) { avisar('Para receber o aviso, primeiro ligue as notificações em 👤 Minha conta.'); return; }
   let ep = await pushEndpoint();
   if (!ep) { await ativarPush(); ep = await pushEndpoint(); }
-  if (!ep) { alert('Não consegui ligar os avisos neste aparelho. Ative as notificações em 👤 Minha conta e tente de novo.'); return; }
+  if (!ep) { avisar('Não consegui ligar os avisos neste aparelho. Ative as notificações em 👤 Minha conta e tente de novo.'); return; }
   const jogos = g.jogos.map(j => j.nums.slice());
   const nome = g.nome || (g.jogos.length > 1 ? 'Bolão' : 'Jogo salvo');
   const alvo = recorrente ? null : ((g.ctx.last && g.ctx.last[0] ? g.ctx.last[0] : 0) + 1);
@@ -790,7 +886,7 @@ async function ligarAlerta(gid, g, recorrente) {
     if (error) throw error;
     const m = alertasMap(); m[gid] = { id: data, recorrente }; saveAlertasMap(m);
     renderMeus();
-  } catch (e) { alert('Não consegui ligar o aviso agora. Tente novamente mais tarde.'); }
+  } catch (e) { avisar('Não consegui ligar o aviso agora. Tente novamente mais tarde.'); }
 }
 async function desligarAlerta(gid) {
   const a = alertaDe(gid); if (!a) return;
@@ -878,7 +974,7 @@ function renderMeus() {
     let escolhidos;
     if (cbs.length) { // carrinho com vários jogos: usa só os marcados
       const ids = new Set(cbs.filter(c => c.checked).map(c => c.dataset.id));
-      if (!ids.size) { alert('Marque pelo menos um jogo deste carrinho para enviar ao fechamento.'); return; }
+      if (!ids.size) { avisar('Marque pelo menos um jogo deste carrinho para enviar ao fechamento.'); return; }
       escolhidos = g.jogos.filter(j => ids.has(String(j.id))).map(j => j.nums.slice());
     } else { // 1 jogo: vai direto
       escolhidos = g.jogos.map(j => j.nums.slice());
@@ -914,8 +1010,8 @@ function importBackup(ev) {
         saveMeusFor(k, cur);
       });
       meusJogos = loadMeus(); renderMeus(); enviarTudoNuvem();
-      alert(add ? add + ' aposta(s) importada(s)!' : 'Nada novo para importar.');
-    } catch (e) { alert('Arquivo de backup inválido.'); }
+      avisar(add ? add + ' aposta(s) importada(s)!' : 'Nada novo para importar.');
+    } catch (e) { avisar('Arquivo de backup inválido.'); }
   };
   rd.readAsText(file); ev.target.value = '';
 }
@@ -1430,7 +1526,7 @@ const SB = (window.LOTO_CFG && window.LOTO_CFG.SUPABASE_URL && window.supabase)
   : null;
 let usuario = null, perfil = null, modoCadastro = false;
 const VAPID_PUBLIC = (window.LOTO_CFG && window.LOTO_CFG.VAPID_PUBLIC) || '';
-const APP_VER = 'v57';
+const APP_VER = 'v58';
 const ADMIN_EMAIL = 'kalebsolucoes@gmail.com';
 // Métrica simples e anônima (contador por tipo de evento). Nunca guarda quem foi.
 function registrar(tipo) { try { if (SB) SB.rpc('registrar_evento', { p_tipo: tipo }); } catch (e) {} }
@@ -1588,7 +1684,7 @@ async function entrarComGoogle() {
   try {
     const { error } = await SB.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/app.html' } });
     if (error) throw error;
-  } catch (e) { alert('Não consegui abrir o login com Google agora. Tente entrar com email/senha.'); }
+  } catch (e) { avisar('Não consegui abrir o login com Google agora. Tente entrar com email/senha.'); }
 }
 async function ativarTrial() {
   if (!SB || !usuario || !perfil) { openConta(); return; }
@@ -1601,10 +1697,10 @@ async function ativarTrial() {
     renderContaBody();
     if (typeof aplicarGating === 'function') aplicarGating();
     if (typeof puxarJogosNuvem === 'function') puxarJogosNuvem();
-    alert('🎉 Pro liberado por 7 dias! Aproveite os fechamentos, a geração em massa e a nuvem.');
+    avisar('Aproveite os fechamentos, a geração em massa e a sincronização na nuvem.', '🎉 Pro liberado por 7 dias!');
   } catch (e) {
     if (btn) { btn.disabled = false; btn.textContent = '🎁 Ativar 7 dias grátis'; }
-    alert('Não consegui ativar o teste agora. Tente de novo em instantes.');
+    avisar('Não consegui ativar o teste agora. Tente de novo em instantes.');
   }
 }
 async function sair() { if (SB) await SB.auth.signOut(); closeConta(); }
@@ -1619,7 +1715,7 @@ async function assinarPro(plano) {
     if (error || !link) throw (error || new Error('sem link'));
     window.location.href = link;
   } catch (e) {
-    alert('Não consegui iniciar o pagamento agora. Tente de novo em instantes.');
+    avisar('Não consegui iniciar o pagamento agora. Tente de novo em instantes.');
     if (btn) { btn.disabled = false; btn.innerHTML = txt0; }
   }
 }
@@ -1628,11 +1724,12 @@ async function checarRetornoPagamento() {
   if (!pro) return;
   history.replaceState(null, '', location.pathname);
   if (pro === 'ok') {
+    const cx = caixaProcesso('Confirmando seu pagamento com o Mercado Pago…', 'Quase lá');
     for (let i = 0; i < 8 && !isPro(); i++) { await carregarPerfil(); if (isPro()) break; await new Promise(r => setTimeout(r, 2000)); }
     atualizarContaBtn(); aplicarGating();
-    if (isPro()) { registrar('pro'); await puxarJogosNuvem(); renderMeus(); alert('🎉 Pagamento confirmado! Seu Pro está ativo.'); }
-    else alert('Recebemos seu pagamento — pode levar alguns instantes para liberar o Pro. Recarregue em breve.');
-  } else if (pro === 'falhou') alert('O pagamento não foi concluído. Tente novamente quando quiser.');
+    if (isPro()) { registrar('pro'); await puxarJogosNuvem(); renderMeus(); await cx.sucesso('Seu Pro está ativo. Aproveite os fechamentos, a geração em massa e a sincronização na nuvem!', '🎉 Pagamento confirmado'); }
+    else await cx.sucesso('Recebemos seu pagamento — pode levar alguns instantes para liberar o Pro. É só recarregar o app em breve.', 'Pagamento recebido');
+  } else if (pro === 'falhou') avisar('O pagamento não foi concluído. Tente novamente quando quiser.');
 }
 function openConta() { renderContaBody(); $('contaModal').style.display = 'flex'; document.body.style.overflow = 'hidden'; }
 function closeConta() { $('contaModal').style.display = 'none'; document.body.style.overflow = ''; }
