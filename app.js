@@ -1526,7 +1526,7 @@ const SB = (window.LOTO_CFG && window.LOTO_CFG.SUPABASE_URL && window.supabase)
   : null;
 let usuario = null, perfil = null, modoCadastro = false;
 const VAPID_PUBLIC = (window.LOTO_CFG && window.LOTO_CFG.VAPID_PUBLIC) || '';
-const APP_VER = 'v59';
+const APP_VER = 'v60';
 const ADMIN_EMAIL = 'kalebsolucoes@gmail.com';
 // Métrica simples e anônima (contador por tipo de evento). Nunca guarda quem foi.
 function registrar(tipo) { try { if (SB) SB.rpc('registrar_evento', { p_tipo: tipo }); } catch (e) {} }
@@ -1617,6 +1617,7 @@ function renderContaBody() {
       <label class="field">Senha<input type="password" id="acSenha" autocomplete="${modoCadastro ? 'new-password' : 'current-password'}"></label>
       <div id="acErro" class="note" style="border-color:var(--red);color:var(--red);display:none;margin-bottom:10px;"></div>
       <button class="btn" id="acSubmit">${modoCadastro ? 'Cadastrar' : 'Entrar'}</button>
+      ${modoCadastro ? '' : `<p style="text-align:center;margin:10px 0 0;"><button id="acEsqueci" type="button" style="background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer;font-family:inherit;text-decoration:underline;">Esqueci minha senha</button></p>`}
       <div style="display:flex;align-items:center;gap:10px;margin:14px 0 2px;color:var(--muted);font-size:12px;"><span style="flex:1;height:1px;background:var(--line);"></span>ou<span style="flex:1;height:1px;background:var(--line);"></span></div>
       <button class="btn sec" id="acGoogle" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;"><span style="font-weight:800;color:#4285F4;">G</span> Continuar com Google</button>
       <p class="sub" style="text-align:center;margin-top:14px;">${modoCadastro ? 'Já tem conta?' : 'Não tem conta?'} <button id="acToggle" type="button" style="background:none;border:none;color:var(--violet);font-weight:700;cursor:pointer;font-family:inherit;">${modoCadastro ? 'Entrar' : 'Criar conta'}</button></p>
@@ -1628,6 +1629,7 @@ function renderContaBody() {
     $('acSubmit').addEventListener('click', submitAuth);
     $('acSenha').addEventListener('keydown', e => { if (e.key === 'Enter') submitAuth(); });
     if ($('acGoogle')) $('acGoogle').addEventListener('click', entrarComGoogle);
+    if ($('acEsqueci')) $('acEsqueci').addEventListener('click', esqueciSenha);
     $('acInstalar').addEventListener('click', () => { if (deferredPrompt) doInstall(); else $('acIosHint').style.display = ''; });
   }
   if (pushSuportado()) { body.insertAdjacentHTML('beforeend', pushSectionHTML()); wirePush(); }
@@ -1688,6 +1690,51 @@ async function entrarComGoogle() {
     const { error } = await SB.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/app.html' } });
     if (error) throw error;
   } catch (e) { avisar('Não consegui abrir o login com Google agora. Tente entrar com email e senha.', 'Entrar com Google'); }
+}
+/* ===== Esqueci minha senha (envia link por email) ===== */
+async function esqueciSenha() {
+  if (!SB) return;
+  const email = ($('acEmail').value || '').trim(), erro = $('acErro');
+  erro.style.display = 'none';
+  if (!email) { erro.style.color = 'var(--red)'; erro.style.borderColor = 'var(--red)'; erro.textContent = 'Digite seu email acima para enviarmos o link.'; erro.style.display = ''; $('acEmail').focus(); return; }
+  const btn = $('acEsqueci'), t = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
+  try {
+    const { error } = await SB.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/app.html' });
+    if (error) throw error;
+    erro.style.color = 'var(--ink-soft)'; erro.style.borderColor = 'var(--line)';
+    erro.textContent = 'Enviamos um link para ' + email + '. Veja sua caixa de entrada (e o spam) e toque no link para criar uma nova senha.';
+    erro.style.display = '';
+  } catch (e) {
+    erro.style.color = 'var(--red)'; erro.style.borderColor = 'var(--red)'; erro.textContent = traduzErro(e.message); erro.style.display = '';
+  } finally { if (btn) { btn.disabled = false; btn.textContent = t; } }
+}
+/* Caixa de digitação de senha (igual perguntar, mas mascarada + mínimo 6) */
+function perguntarSenha(msg, titulo) {
+  return _dlgBase(ctx => {
+    ctx.card.innerHTML = (titulo ? '<h3></h3>' : '') + '<p></p><input type="password" autocomplete="new-password"><div class="dlg-hint" style="display:none;font-size:12px;color:#e03b53;margin-top:6px;"></div><div class="dlg-acts"><button class="btn sec" data-no>Cancelar</button><button class="btn" data-yes>Salvar</button></div>';
+    if (titulo) ctx.card.querySelector('h3').textContent = titulo;
+    ctx.card.querySelector('p').textContent = msg;
+    const inp = ctx.card.querySelector('input'), hint = ctx.card.querySelector('.dlg-hint');
+    const yes = () => { if ((inp.value || '').length < 6) { hint.textContent = 'A senha precisa de pelo menos 6 caracteres.'; hint.style.display = ''; inp.focus(); return; } ctx.fechar(inp.value); };
+    ctx.card.querySelector('[data-yes]').addEventListener('click', yes);
+    ctx.card.querySelector('[data-no]').addEventListener('click', () => ctx.fechar(null));
+    ctx.enterOk = yes; ctx.escVal = null; ctx.focar = () => inp.focus();
+  });
+}
+/* Fluxo de criar nova senha, acionado quando o link do email abre o app (evento PASSWORD_RECOVERY) */
+let _recoveryTratado = false;
+async function fluxoNovaSenha() {
+  if (!SB || _recoveryTratado) return;
+  _recoveryTratado = true;
+  const nova = await perguntarSenha('Escolha uma nova senha para sua conta (mínimo 6 caracteres).', '🔑 Criar nova senha');
+  if (nova == null) { _recoveryTratado = false; return; }
+  try {
+    const { error } = await SB.auth.updateUser({ password: nova });
+    if (error) throw error;
+    await avisar('Senha alterada com sucesso! Você já está conectado.', '✅ Senha atualizada');
+    atualizarContaBtn(); aplicarGating();
+  } catch (e) { _recoveryTratado = false; avisar(traduzErro(e.message), 'Nova senha'); }
 }
 async function ativarTrial() {
   if (!SB || !usuario || !perfil) { openConta(); return; }
@@ -1885,14 +1932,10 @@ function refSectionHTML() {
 }
 async function initAuth() {
   if (!SB) { atualizarContaBtn(); return; }
-  const { data } = await SB.auth.getSession();
-  usuario = data.session ? data.session.user : null;
-  if (usuario) { await carregarPerfil(); await aplicarReferral(); }
-  atualizarContaBtn(); aplicarGating();
-  if (usuario && isPro()) await puxarJogosNuvem();
-  renderMeus();
-  if (usuario) checarRetornoPagamento();
-  SB.auth.onAuthStateChange(async (_ev, session) => {
+  // O link de "esqueci a senha" abre o app com #...type=recovery (a lib limpa o hash ao processar) — guardo antes.
+  const ehRecovery = /type=recovery/.test(location.hash || '');
+  SB.auth.onAuthStateChange(async (ev, session) => {
+    if (ev === 'PASSWORD_RECOVERY') { fluxoNovaSenha(); return; }
     usuario = session ? session.user : null;
     await carregarPerfil();
     if (usuario) await aplicarReferral();
@@ -1901,6 +1944,14 @@ async function initAuth() {
     renderMeus();
     if ($('contaModal').style.display === 'flex') renderContaBody();
   });
+  const { data } = await SB.auth.getSession();
+  usuario = data.session ? data.session.user : null;
+  if (usuario) { await carregarPerfil(); await aplicarReferral(); }
+  atualizarContaBtn(); aplicarGating();
+  if (usuario && isPro()) await puxarJogosNuvem();
+  renderMeus();
+  if (usuario) checarRetornoPagamento();
+  if (ehRecovery) fluxoNovaSenha(); // reforço, caso o evento PASSWORD_RECOVERY tenha passado antes do listener
 }
 
 /* ================= Init ================= */
