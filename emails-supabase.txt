@@ -1,0 +1,90 @@
+============================================================
+  LOTO+FÁCIL — E-MAILS: ENVIO (RESEND) + TEXTOS EM PORTUGUÊS
+============================================================
+Mesmo padrão dos outros apps da marca (criarsolucoesia.com).
+O domínio já está VERIFICADO no Resend — NÃO precisa mexer em DNS.
+
+ENVIO
+ 1. resend.com -> Domains: criarsolucoesia.com precisa estar "Verified"
+    (já está). Em Click Tracking: DESLIGADO (senão pode quebrar os links).
+ 2. resend.com -> API Keys -> Create: nome "Supabase Loto+Facil",
+    permissão "Sending access". Copie a chave (re_...). É uma SENHA:
+    cole só no Supabase.
+ 3. Supabase (projeto ycmnpbnjcnkidayxbaqe) -> Authentication -> Emails
+    -> SMTP Settings -> Enable Custom SMTP:
+      Sender email: loto@criarsolucoesia.com
+      Sender name:  Loto+Fácil
+      Host: smtp.resend.com    Port: 465
+      Username: resend         Password: a chave re_...
+ 4. Authentication -> URL Configuration:
+      Site URL:      https://lotomaisfacil.criarsolucoesia.com/app.html
+      Redirect URLs: https://lotomaisfacil.criarsolucoesia.com/**
+ 5. Authentication -> Emails -> Templates: cole os textos abaixo.
+ 6. Authentication -> Rate Limits -> e-mails por hora = 100
+    (o padrão do Supabase é só 2/h e trava fácil).
+
+OBS: a confirmação de cadastro continua DESLIGADA no Loto+Fácil
+(menos atrito pra entrar). Ou seja, hoje o e-mail que mais importa é
+o de "reset de senha" — e ele já fica pronto aqui caso você ligue o
+fluxo "Esqueci a senha" no app depois. Deixo os 3 modelos prontos.
+
+------------------------------------------------------------
+1) "Confirm sign up" — confirmação de cadastro
+   (só dispara se você LIGAR o "Confirm email" no Supabase)
+------------------------------------------------------------
+SUBJECT (assunto):
+Confirme seu cadastro no Loto+Fácil
+
+BODY (apague o que houver e cole isto):
+<div style="background:#f1f5f9;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">
+  <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px 24px;color:#1e293b">
+    <p style="text-align:center;margin:0 0 16px"><img src="https://lotomaisfacil.criarsolucoesia.com/icons/icon-192.png" width="64" height="64" alt="Loto+Fácil" style="border-radius:14px"></p>
+    <h2 style="color:#6d3bef;text-align:center;margin:0 0 14px">Bem-vindo(a) ao Loto+Fácil!</h2>
+    <p style="font-size:15px;line-height:1.5;margin:0">Falta só um passo para usar o app: confirme o seu e-mail no botão abaixo.</p>
+    <p style="text-align:center;margin:28px 0"><a href="{{ .ConfirmationURL }}" style="background:linear-gradient(135deg,#6d3bef,#9a6cff);color:#ffffff;padding:14px 28px;border-radius:12px;text-decoration:none;font-weight:bold;display:inline-block">Confirmar meu e-mail</a></p>
+    <p style="font-size:13px;line-height:1.5;color:#64748b;margin:0">Se você não criou esta conta, é só ignorar este e-mail.</p>
+  </div>
+  <p style="text-align:center;font-size:12px;color:#94a3b8;margin:16px 0 0">Loto+Fácil · análise estatística das loterias</p>
+</div>
+
+
+------------------------------------------------------------
+2) "Reset password" — esqueci a senha
+------------------------------------------------------------
+SUBJECT (assunto):
+Crie sua nova senha do Loto+Fácil
+
+BODY (apague o que houver e cole isto):
+<div style="background:#f1f5f9;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">
+  <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px 24px;color:#1e293b">
+    <p style="text-align:center;margin:0 0 16px"><img src="https://lotomaisfacil.criarsolucoesia.com/icons/icon-192.png" width="64" height="64" alt="Loto+Fácil" style="border-radius:14px"></p>
+    <h2 style="color:#6d3bef;text-align:center;margin:0 0 14px">Crie uma nova senha</h2>
+    <p style="font-size:15px;line-height:1.5;margin:0">Recebemos um pedido para trocar a senha da sua conta ({{ .Email }}). Toque no botão para voltar ao app e escolher a senha nova.</p>
+    <p style="text-align:center;margin:28px 0"><a href="{{ .ConfirmationURL }}" style="background:linear-gradient(135deg,#6d3bef,#9a6cff);color:#ffffff;padding:14px 28px;border-radius:12px;text-decoration:none;font-weight:bold;display:inline-block">Criar nova senha</a></p>
+    <p style="font-size:13px;line-height:1.5;color:#64748b;margin:0">O link vale por pouco tempo e só funciona uma vez. Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma.</p>
+  </div>
+  <p style="text-align:center;font-size:12px;color:#94a3b8;margin:16px 0 0">Loto+Fácil · análise estatística das loterias</p>
+</div>
+
+
+------------------------------------------------------------
+3) "Change email address" — troca de e-mail
+------------------------------------------------------------
+SUBJECT (assunto):
+Confirme seu novo e-mail do Loto+Fácil
+
+BODY (apague o que houver e cole isto):
+<div style="background:#f1f5f9;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">
+  <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px 24px;color:#1e293b">
+    <p style="text-align:center;margin:0 0 16px"><img src="https://lotomaisfacil.criarsolucoesia.com/icons/icon-192.png" width="64" height="64" alt="Loto+Fácil" style="border-radius:14px"></p>
+    <h2 style="color:#6d3bef;text-align:center;margin:0 0 14px">Confirme o novo e-mail</h2>
+    <p style="font-size:15px;line-height:1.5;margin:0">Recebemos um pedido para trocar o e-mail da sua conta de {{ .Email }} para {{ .NewEmail }}.</p>
+    <p style="text-align:center;margin:28px 0"><a href="{{ .ConfirmationURL }}" style="background:linear-gradient(135deg,#6d3bef,#9a6cff);color:#ffffff;padding:14px 28px;border-radius:12px;text-decoration:none;font-weight:bold;display:inline-block">Confirmar novo e-mail</a></p>
+    <p style="font-size:13px;line-height:1.5;color:#64748b;margin:0">Se não foi você que pediu, ignore este e-mail.</p>
+  </div>
+  <p style="text-align:center;font-size:12px;color:#94a3b8;margin:16px 0 0">Loto+Fácil · análise estatística das loterias</p>
+</div>
+
+
+Os outros modelos (Invite user, Magic link, Reauthentication) não são
+usados pelo app: não precisa mexer.

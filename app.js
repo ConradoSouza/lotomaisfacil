@@ -457,7 +457,7 @@ function downloadCSV(name, csv) {
 }
 function printGames(title, games) {
   const w = window.open('', '_blank');
-  if (!w) { avisar('Permita pop-ups para gerar o PDF.'); return; }
+  if (!w) { avisar('Seu navegador bloqueou a janela do PDF. Permita pop-ups para este site e tente de novo.', 'Pop-up bloqueado'); return; }
   const rows = games.map((g, i) => `<tr><td>${i + 1}</td><td>${g.map(pad).join(' &nbsp; ')}</td></tr>`).join('');
   w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${title}</title><style>
     body{font-family:Arial,sans-serif;padding:26px;color:#161022;}h1{font-size:19px;margin:0 0 2px;color:${L.cor};}
@@ -874,10 +874,10 @@ function saveAlertasMap(m) { try { localStorage.setItem('lotomais-alertas', JSON
 function alertaDe(gid) { return alertasMap()[gid] || null; }
 async function pushEndpoint() { try { const reg = await navigator.serviceWorker.ready; const s = await reg.pushManager.getSubscription(); return s ? s.endpoint : null; } catch (e) { return null; } }
 async function ligarAlerta(gid, g, recorrente) {
-  if (!pushSuportado()) { avisar('Para receber o aviso, primeiro ligue as notificações em 👤 Minha conta.'); return; }
+  if (!pushSuportado()) { avisar('Para receber o aviso, primeiro ligue as notificações em 👤 Minha conta.', 'Avisos por notificação'); return; }
   let ep = await pushEndpoint();
   if (!ep) { await ativarPush(); ep = await pushEndpoint(); }
-  if (!ep) { avisar('Não consegui ligar os avisos neste aparelho. Ative as notificações em 👤 Minha conta e tente de novo.'); return; }
+  if (!ep) { avisar('Não consegui ligar os avisos neste aparelho. Ative as notificações em 👤 Minha conta e tente de novo.', 'Avisos por notificação'); return; }
   const jogos = g.jogos.map(j => j.nums.slice());
   const nome = g.nome || (g.jogos.length > 1 ? 'Bolão' : 'Jogo salvo');
   const alvo = recorrente ? null : ((g.ctx.last && g.ctx.last[0] ? g.ctx.last[0] : 0) + 1);
@@ -886,7 +886,7 @@ async function ligarAlerta(gid, g, recorrente) {
     if (error) throw error;
     const m = alertasMap(); m[gid] = { id: data, recorrente }; saveAlertasMap(m);
     renderMeus();
-  } catch (e) { avisar('Não consegui ligar o aviso agora. Tente novamente mais tarde.'); }
+  } catch (e) { avisar('Não consegui ligar o aviso agora. Tente de novo em instantes.', 'Avisos por notificação'); }
 }
 async function desligarAlerta(gid) {
   const a = alertaDe(gid); if (!a) return;
@@ -974,7 +974,7 @@ function renderMeus() {
     let escolhidos;
     if (cbs.length) { // carrinho com vários jogos: usa só os marcados
       const ids = new Set(cbs.filter(c => c.checked).map(c => c.dataset.id));
-      if (!ids.size) { avisar('Marque pelo menos um jogo deste carrinho para enviar ao fechamento.'); return; }
+      if (!ids.size) { avisar('Marque pelo menos um jogo deste carrinho para enviar ao fechamento.', 'Montar fechamento'); return; }
       escolhidos = g.jogos.filter(j => ids.has(String(j.id))).map(j => j.nums.slice());
     } else { // 1 jogo: vai direto
       escolhidos = g.jogos.map(j => j.nums.slice());
@@ -1010,8 +1010,8 @@ function importBackup(ev) {
         saveMeusFor(k, cur);
       });
       meusJogos = loadMeus(); renderMeus(); enviarTudoNuvem();
-      avisar(add ? add + ' aposta(s) importada(s)!' : 'Nada novo para importar.');
-    } catch (e) { avisar('Arquivo de backup inválido.'); }
+      avisar(add ? add + ' aposta(s) importada(s) com sucesso!' : 'Esse backup não tinha nada novo para importar.', add ? '✅ Backup importado' : 'Importar backup');
+    } catch (e) { avisar('Não consegui ler esse arquivo. Confira se é um backup exportado pelo Loto+Fácil (.json).', 'Arquivo inválido'); }
   };
   rd.readAsText(file); ev.target.value = '';
 }
@@ -1526,7 +1526,7 @@ const SB = (window.LOTO_CFG && window.LOTO_CFG.SUPABASE_URL && window.supabase)
   : null;
 let usuario = null, perfil = null, modoCadastro = false;
 const VAPID_PUBLIC = (window.LOTO_CFG && window.LOTO_CFG.VAPID_PUBLIC) || '';
-const APP_VER = 'v58';
+const APP_VER = 'v59';
 const ADMIN_EMAIL = 'kalebsolucoes@gmail.com';
 // Métrica simples e anônima (contador por tipo de evento). Nunca guarda quem foi.
 function registrar(tipo) { try { if (SB) SB.rpc('registrar_evento', { p_tipo: tipo }); } catch (e) {} }
@@ -1569,11 +1569,14 @@ function atualizarContaBtn() {
 }
 function traduzErro(m) {
   m = (m || '').toLowerCase();
-  if (m.includes('invalid login')) return 'Email ou senha incorretos.';
-  if (m.includes('already registered') || m.includes('already been')) return 'Este email já tem conta. Faça login.';
+  if (m.includes('invalid login') || m.includes('invalid credentials')) return 'Email ou senha incorretos.';
+  if (m.includes('already registered') || m.includes('already been')) return 'Este email já tem conta. É só fazer login.';
   if (m.includes('at least 6') || (m.includes('password') && m.includes('6'))) return 'A senha precisa de pelo menos 6 caracteres.';
-  if (m.includes('valid email') || m.includes('invalid email')) return 'Email inválido.';
-  return m || 'Erro. Tente de novo.';
+  if (m.includes('valid email') || m.includes('invalid email')) return 'Email inválido. Confira se digitou certo.';
+  if (m.includes('email not confirmed') || m.includes('not confirmed')) return 'Confirme seu email antes de entrar (veja a caixa de entrada e o spam).';
+  if (m.includes('rate limit') || m.includes('too many') || m.includes('for security purposes')) return 'Muitas tentativas. Espere um minutinho e tente de novo.';
+  if (m.includes('failed to fetch') || m.includes('network') || m.includes('load failed')) return 'Sem conexão. Verifique a internet e tente de novo.';
+  return 'Não consegui agora. Tente de novo em instantes.';
 }
 function renderContaBody() {
   const body = $('contaBody'); if (!body) return;
@@ -1684,7 +1687,7 @@ async function entrarComGoogle() {
   try {
     const { error } = await SB.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/app.html' } });
     if (error) throw error;
-  } catch (e) { avisar('Não consegui abrir o login com Google agora. Tente entrar com email/senha.'); }
+  } catch (e) { avisar('Não consegui abrir o login com Google agora. Tente entrar com email e senha.', 'Entrar com Google'); }
 }
 async function ativarTrial() {
   if (!SB || !usuario || !perfil) { openConta(); return; }
@@ -1700,7 +1703,7 @@ async function ativarTrial() {
     avisar('Aproveite os fechamentos, a geração em massa e a sincronização na nuvem.', '🎉 Pro liberado por 7 dias!');
   } catch (e) {
     if (btn) { btn.disabled = false; btn.textContent = '🎁 Ativar 7 dias grátis'; }
-    avisar('Não consegui ativar o teste agora. Tente de novo em instantes.');
+    avisar('Não consegui ativar o teste agora. Tente de novo em instantes.', 'Teste grátis');
   }
 }
 async function sair() { if (SB) await SB.auth.signOut(); closeConta(); }
@@ -1715,7 +1718,7 @@ async function assinarPro(plano) {
     if (error || !link) throw (error || new Error('sem link'));
     window.location.href = link;
   } catch (e) {
-    avisar('Não consegui iniciar o pagamento agora. Tente de novo em instantes.');
+    avisar('Não consegui iniciar o pagamento agora. Tente de novo em instantes.', 'Pagamento');
     if (btn) { btn.disabled = false; btn.innerHTML = txt0; }
   }
 }
@@ -1729,7 +1732,7 @@ async function checarRetornoPagamento() {
     atualizarContaBtn(); aplicarGating();
     if (isPro()) { registrar('pro'); await puxarJogosNuvem(); renderMeus(); await cx.sucesso('Seu Pro está ativo. Aproveite os fechamentos, a geração em massa e a sincronização na nuvem!', '🎉 Pagamento confirmado'); }
     else await cx.sucesso('Recebemos seu pagamento — pode levar alguns instantes para liberar o Pro. É só recarregar o app em breve.', 'Pagamento recebido');
-  } else if (pro === 'falhou') avisar('O pagamento não foi concluído. Tente novamente quando quiser.');
+  } else if (pro === 'falhou') avisar('O pagamento não foi concluído. Pode tentar de novo quando quiser.', 'Pagamento não concluído');
 }
 function openConta() { renderContaBody(); $('contaModal').style.display = 'flex'; document.body.style.overflow = 'hidden'; }
 function closeConta() { $('contaModal').style.display = 'none'; document.body.style.overflow = ''; }
